@@ -1,9 +1,18 @@
 import { describe, it, expect } from 'vitest';
-import { localAnalyze, sampleText, fakeText, initialOffers, hrVisible, dashboardData } from '@/lib/offers';
+import { localAnalyze, sampleText, fakeText, initialOffers, hrVisible, dashboardData, forensicFlags, monthlySalary, ghostingRadar, certificateReceipt, receiptHash, readReceipt } from '@/lib/offers';
+import { webcrypto } from 'node:crypto';
+import { vi } from 'vitest';
 describe('OfferTrust rules', () => {
   it('flags a fee-demanding fake sample', () => { expect(localAnalyze('Alex', 'alex@email.com', fakeText).verified).toBe(false); });
   it('extracts fixed and variable CTC from the sample', () => { const o = localAnalyze('Alex', 'alex@email.com', sampleText); expect(o.fixed).toBe(20); expect(o.variable).toBe(4); });
   it('does not expose offer details without consent', () => { const result = hrVisible(initialOffers, 'alex.johnson@email.com'); expect(result.find(o => o.id === 'OT-2026-00819')).toEqual({ id: 'OT-2026-00819', locked: true }); });
   it('shares consented offer details with HR', () => { const result = hrVisible(initialOffers, 'ALEX.JOHNSON@email.com'); expect(result.find(o => o.id === 'OT-2026-00842')?.locked).toBe(false); });
   it('aggregates verified offers only and omits personal data', () => { expect(dashboardData(initialOffers)).toEqual([{ company: 'Google', average: 24 }, { company: 'Microsoft', average: 18.5 }]); });
+  it('detects a personal sender email without checking the candidate email', () => { expect(forensicFlags(fakeText).map(f => f.code)).toContain('personal-email'); expect(forensicFlags(sampleText).map(f => f.code)).not.toContain('personal-email'); });
+  it('detects upfront security deposits and refundable registration fees', () => { expect(forensicFlags('Pay a security deposit of INR 15000.').map(f => f.code)).toContain('payment-demand'); expect(forensicFlags(fakeText).map(f => f.code)).toContain('payment-demand'); });
+  it('estimates monthly salary from fixed compensation only with disclosed assumptions', () => { const s = monthlySalary(12); expect(s).toEqual({ gross: 100000, withholding: 20000, providentFund: 1800, net: 78200 }); });
+  it('uses Low, Medium, and High thresholds for consented active verified offers', () => { const base = initialOffers[0]; if (!base) throw new Error('Missing fixture'); const make = (n: number) => Array.from({ length: n }, (_, i) => ({ ...base, id: String(i) })); expect(ghostingRadar(make(1), base.email).risk).toBe('Low'); expect(ghostingRadar(make(2), base.email).risk).toBe('Medium'); expect(ghostingRadar(make(3), base.email).risk).toBe('High'); });
+  it('excludes private, accepted, declined, and unverified offers from the radar', () => { const base = initialOffers[0]; if (!base) throw new Error('Missing fixture'); expect(ghostingRadar([base, { ...base, consent: false }, { ...base, status: 'Accepted' }, { ...base, status: 'Declined' }, { ...base, verified: false }], base.email)).toEqual({ active: 1, limited: true, risk: 'Low' }); });
+  it('omits identity and compensation from the public certificate', () => { const base = initialOffers[0]; if (!base) throw new Error('Missing fixture'); expect(certificateReceipt(base)).toEqual({ id: base.id, company: 'Google', role: 'Software Engineer', date: 'Nov 28, 2026', source: 'demo' }); });
+  it('uses real SHA-256 and rejects a modified public receipt', async () => { vi.stubGlobal('crypto', webcrypto); try { const base = initialOffers[0]; if (!base) throw new Error('Missing fixture'); const receipt = certificateReceipt(base); const hash = await receiptHash(receipt); expect(hash).toMatch(/^[a-f0-9]{64}$/); expect(await readReceipt(encodeURIComponent(JSON.stringify({ ...receipt, hash })))).toEqual({ receipt, hash }); expect(await readReceipt(encodeURIComponent(JSON.stringify({ ...receipt, company: 'Tampered employer', hash })))).toBeNull(); expect(await readReceipt('invalid')).toBeNull(); } finally { vi.unstubAllGlobals(); } });
 });
