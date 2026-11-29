@@ -6,3 +6,4 @@
 - [x] Add QR certificates and privacy-safe verification links.
 - [x] Add forensic warning badges and estimated monthly salary.
 - [x] Add consent-aware HR offer-count risk radar and verify workflows.
+- [x] Persist API settings with live-backend defaults and verify reopen/reload behavior.

@@ -35,3 +35,4 @@ use the editor.
 - Use a configurable browser POST to the external offer API with explicit session-only demo fallback; local heuristics must never be presented as real AI or authoritative verification.
 - Keep certificate receipts in URL fragments without candidate identity or compensation; browser SHA-256 checks integrity only, never employer authenticity or a digital signature.
 - Keep forensic signals, illustrative salary estimates, and consent-only offer-count risk calculations in the browser-safe offers module so privacy and assumptions remain independently testable.
+- Keep API configuration in the browser-safe settings hook, hydrate localStorage after mount, and persist only after hydration; saved opt-outs must override defaults without SSR mismatches or premature overwrites.

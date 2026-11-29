@@ -9,6 +9,7 @@ import { Stat, Badge, HRPortal, Transparency, FraudPortal } from '@/components/o
 import { initialOffers, sampleText, fakeText, localAnalyze, type Offer, type OfferStatus, type FraudReport } from '@/lib/offers';
 import { toast } from 'sonner';
 import { DigitalCertificate, ForensicBreakdown } from '@/components/offer-insights';
+import { normalizeApiUrl, useApiSettings } from '@/hooks/use-api-settings';
 
 export const Route = createFileRoute('/')({
   head: () => ({ meta: [
@@ -40,9 +41,8 @@ function OfferTrust() {
   const [offers, setOffers] = useState<Offer[]>(initialOffers);
   const [reports, setReports] = useState<FraudReport[]>([{ id: 'FR-2026-001', company: 'Global Tech Solutions', evidence: 'Requested a ₹15,000 registration fee and promised guaranteed placement without an interview.', status: 'Pending', remark: '', audit: [] }]);
   const [settings, setSettings] = useState(false);
-  const [apiUrl, setApiUrl] = useState('http://localhost:8080');
+  const { apiUrl, setApiUrl, apiEnabled, setApiEnabled, ready, storageFailed } = useApiSettings();
   const [draftUrl, setDraftUrl] = useState(apiUrl);
-  const [apiEnabled, setApiEnabled] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [text, setText] = useState('');
@@ -58,6 +58,7 @@ function OfferTrust() {
   function updateOffer(id: string, change: Partial<Offer>) { setOffers(previous => previous.map(o => o.id === id ? { ...o, ...change } : o)); }
   async function analyze(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!ready) return;
     if (text.trim().length < 30) { toast.error('Paste at least 30 characters of offer letter text.'); return; }
     setBusy(true); setResult(null);
     try {
@@ -74,7 +75,7 @@ function OfferTrust() {
       toast.success(offer.verified ? 'Offer analyzed and added to your offers.' : 'Suspicious offer flagged for review.');
     } finally { setBusy(false); }
   }
-  function saveSettings(e: FormEvent<HTMLFormElement>) { e.preventDefault(); try { const url = new URL(draftUrl); if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error(); setApiUrl(draftUrl.replace(/\/$/, '')); setSettings(false); toast.success('API settings updated for this session.'); } catch { toast.error('Enter a valid HTTP or HTTPS URL without credentials, query parameters, or fragments.'); } }
+  function saveSettings(e: FormEvent<HTMLFormElement>) { e.preventDefault(); try { setApiUrl(normalizeApiUrl(draftUrl)); setSettings(false); toast.success('API settings updated.'); } catch { toast.error('Enter a valid HTTP or HTTPS URL without credentials, query parameters, or fragments.'); } }
   return <div className="min-h-screen">
     <header className="app-header"><div className="header-inner"><div className="brand"><div className="brand-mark"><ShieldCheck size={39} strokeWidth={1.9} /></div><div><div className="brand-name">Offer<span>Trust</span></div><div className="brand-tagline">Transparent & Verified Recruitment</div></div></div><div className="header-tools"><span className="environment"><i />{apiEnabled ? 'API connected mode' : 'Demo workspace'}</span><Button variant="ghost" size="icon" title="Backend API URL" aria-label="Backend API URL" onClick={() => { setDraftUrl(apiUrl); setSettings(true); }}><Settings2 size={18} /></Button><div className="h-6 border-l border-border mx-1" /><div className="avatar">AJ</div><ChevronDown size={13} className="text-muted-foreground" /></div></div></header>
     <nav className="role-bar" aria-label="Quick Role Switcher"><div className="role-inner"><span className="role-caption">QUICK ROLE SWITCHER</span><div className="role-tabs" role="tablist" aria-label="Portal views">{roles.map(r => <Button variant="ghost" role="tab" aria-selected={role === r.id} aria-controls="workspace-content" id={`tab-${r.id}`} className="role-tab" key={r.id} onClick={() => setRole(r.id)}><r.icon size={15} />{r.label}</Button>)}</div></div></nav>
@@ -91,6 +92,6 @@ function OfferTrust() {
       {role === 'fraud' && <FraudPortal reports={reports} setReports={setReports} />}
       <div className="bottom-assurance"><div className="assurance-item"><ShieldCheck /><div><strong>Verification-first</strong><span>Authenticity at every step</span></div></div><div className="assurance-item"><LockKeyhole /><div><strong>Privacy by design</strong><span>You decide what you share</span></div></div><div className="assurance-item"><Eye /><div><strong>Transparent insights</strong><span>Real data. Better decisions.</span></div></div><div className="assurance-item"><Fingerprint /><div><strong>Built on accountability</strong><span>Every offer has a traceable ID</span></div></div></div><footer className="app-footer"><span>© 2026 OfferTrust. Building trust in every opportunity.</span><span className="flex items-center gap-1.5"><Shield size={12} />{apiEnabled ? 'External API mode · Demo fallback enabled' : 'Demo data · Changes last for this session'}</span></footer>
     </main>
-    <Dialog open={settings} onOpenChange={setSettings}><DialogContent><DialogHeader><DialogTitle>Backend API URL</DialogTitle><DialogDescription>Connect your Spring Boot service or continue with local demo analysis.</DialogDescription></DialogHeader><form onSubmit={saveSettings}><label className="field">API base URL<input type="url" required value={draftUrl} onChange={e => setDraftUrl(e.target.value)} /></label><div className="flex items-center justify-between text-sm mb-4"><span>Use external API for analysis</span><Switch aria-label="Use external API" checked={apiEnabled} onCheckedChange={setApiEnabled} /></div><p className="subtitle mb-4">POST /api/offers/analyze-and-upload<br />Request: candidateName, email, offerText.<br />Response: id, company, role, fixed, variable (₹ lakhs), score (0–100), verified.<br />Enable CORS for this app’s origin. An unavailable API falls back to clearly labeled demo checks.</p><Button type="submit" className="w-full"><Check />Save settings</Button></form></DialogContent></Dialog>
+    <Dialog open={settings} onOpenChange={setSettings}><DialogContent><DialogHeader><DialogTitle>Backend API URL</DialogTitle><DialogDescription>Connect your Spring Boot service or continue with local demo analysis.</DialogDescription></DialogHeader><form onSubmit={saveSettings}><label className="field">API base URL<input type="url" required value={draftUrl} onChange={e => setDraftUrl(e.target.value)} /></label><div className="flex items-center justify-between text-sm mb-4"><span>Use external API for analysis</span><Switch aria-label="Use external API" checked={apiEnabled} onCheckedChange={setApiEnabled} /></div>{storageFailed && <p role="alert" className="text-destructive text-sm mb-4">Browser storage is unavailable. Settings will last only for this session.</p>}<p className="subtitle mb-4">POST /api/offers/analyze-and-upload<br />Request: candidateName, email, offerText.<br />Response: id, company, role, fixed, variable (₹ lakhs), score (0–100), verified.<br />Enable CORS for this app’s origin. An unavailable API falls back to clearly labeled demo checks.</p><Button type="submit" className="w-full"><Check />Save settings</Button></form></DialogContent></Dialog>
   </div>;
 }
