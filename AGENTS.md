@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Application rules
+- Keep cross-portal offer and fraud state in the index workspace; shared state makes role switching reflect the same records.
+- Keep parsing, consent projection, and anonymized aggregation in the browser-safe offers module; test privacy and analysis rules independently.
+- Use a configurable browser POST to the external offer API with explicit session-only demo fallback; local heuristics must never be presented as real AI or authoritative verification.
